@@ -4,12 +4,15 @@ Pulse is an API monitoring project for developers who need to see which endpoint
 are available, how quickly they respond and how their health changes over time.
 
 The current milestone provides a React preview and an Express API for managing
-monitors, running manual and scheduled HTTP checks and reading check history.
+monitors, running manual and scheduled HTTP checks, reading history and
+reporting uptime and latency statistics.
 
 ## Run locally
 
-Use Node.js 24 or newer with npm. Start a local MongoDB instance on port 27017
-or supply a connection string for a dedicated development database.
+Use Node.js 24 or newer with npm and a
+[MongoDB version supported by Mongoose 9](https://mongoosejs.com/docs/compatibility.html).
+Pulse was tested on MongoDB 8.2.1. Start a local MongoDB instance on port
+27017 or supply a connection string for a dedicated development database.
 From the repository root, install dependencies and create the local settings
 file if it does not already exist.
 
@@ -71,9 +74,10 @@ curl -i http://127.0.0.1:5000/api/v1/monitors \
 
 The optional `intervalSeconds` accepts 30, 60, 300 or 900 seconds and defaults
 to 60. The optional `enabled` flag defaults to `true`. Successful responses wrap
-records in `data`. Enabled monitors show `PENDING` and disabled monitors show
-`PAUSED` in the configuration response. Use the check history endpoint for
-observed status and latency. Monitor summaries will include those results later.
+records in `data`. Disabled monitors show `PAUSED`. Enabled monitors show
+`PENDING` until the current URL has a retained result. Then the latest result,
+including a manual check, sets the status to `UP` or `DOWN`. The response also
+includes the last check time and the latest latency when that check succeeded.
 
 Send a JSON object with the fields to change in a PATCH request. Send
 `{"enabled":false}` to pause or `{"enabled":true}` to resume. A resume or URL
@@ -92,6 +96,7 @@ monitor before retrying a conflicting edit.
 | ---------------------------------- | ------------------------------------------ |
 | `POST /api/v1/monitors/:id/checks` | 201 with a recorded manual observation     |
 | `GET /api/v1/monitors/:id/checks`  | 200 with recent observations, newest first |
+| `GET /api/v1/monitors/:id/stats`   | 200 with 24-hour summary and chart data    |
 
 The manual request takes no configuration. A recorded timeout, blocked
 destination or unhealthy HTTP response still returns 201 with status `DOWN`
@@ -101,6 +106,13 @@ seconds for this monitor, the API returns 429.
 
 History is limited to the current URL version and the last seven days. The
 `limit` query parameter defaults to 20 and accepts 1 to 100.
+
+The stats endpoint defaults to `range=24h`. Uptime is the percentage of
+completed scheduled checks that succeeded for the current URL. When no
+scheduled checks exist in that window, uptime is `null`. Failed and missing
+samples yield gaps in the latency chart, which uses 15-minute UTC buckets.
+Average latency uses successful scheduled checks only. Monitor lists and
+details include the same 24-hour uptime, average latency and sample count.
 
 The scheduler starts with the API and polls every five seconds when idle.
 Enabled monitors are checked in due-time order using the same five slots as

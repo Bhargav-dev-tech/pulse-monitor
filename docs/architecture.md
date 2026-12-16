@@ -1,8 +1,8 @@
 # Pulse architecture
 
 The React preview and Express API currently run independently. The backend
-performs scheduled and manual checks. The diagram includes the planned
-dashboard and statistics.
+performs scheduled and manual checks and calculates statistics. The diagram
+includes the planned dashboard.
 
 ```mermaid
 flowchart LR
@@ -111,13 +111,25 @@ flowchart LR
   downtime. The scheduler uses process-local coordination and runs in one
   backend process.
 
-## Monitoring design decisions
+## Status and statistics
+
+- For enabled monitors, the latest retained check of either trigger sets the
+  current status. A paused monitor still exposes its previous check time.
+  Read the last check timestamp for freshness because the status reflects the
+  last observation even when the scheduler is delayed.
+- MongoDB joins each monitor to its latest observation and separately
+  aggregates scheduled samples for the current target over a rolling 24 hours.
+  The API reports the sample count and keeps uptime null until observations
+  exist. Missed or cancelled checks contribute no sample.
+  [MongoDB lookup](https://www.mongodb.com/docs/manual/reference/operator/aggregation/lookup/)
+- Aggregate chart data in 15-minute UTC buckets. Global average latency uses
+  the total latency across all successful samples divided by their count.
+  Empty or failed-only buckets have null latency.
+  [MongoDB date truncation](https://www.mongodb.com/docs/manual/reference/operator/aggregation/dateTrunc/)
+
+## Testing and deployment boundaries
 
 - Express initialization stays separate from startup so API tests can run
   without starting the scheduler.
 - Both triggers share a per-monitor lock and a global concurrency limit. An
   in-memory lock only coordinates checks within one Node.js process.
-- Every probe must validate the destination and connect to an approved address
-  while preserving TLS hostname verification. Redirects stay disabled.
-- Uptime measures the share of successful scheduled checks over the last 24
-  hours. Manual observations appear in history and cannot inflate uptime.

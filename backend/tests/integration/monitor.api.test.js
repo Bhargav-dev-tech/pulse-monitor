@@ -34,7 +34,7 @@ describe('Monitor API request validation', () => {
   });
 
   it('rejects a malformed monitor ID before querying the database', async () => {
-    const findById = vi.spyOn(Monitor, 'findById');
+    const aggregate = vi.spyOn(Monitor, 'aggregate');
     await request(app)
       .get(path + '/abcdefghijkl')
       .expect(400, {
@@ -43,7 +43,7 @@ describe('Monitor API request validation', () => {
           message: 'Monitor ID must be a 24-character hex string.',
         },
       });
-    expect(findById).not.toHaveBeenCalled();
+    expect(aggregate).not.toHaveBeenCalled();
   });
 
   it('rejects a malformed ID on update and deletion', async () => {
@@ -122,7 +122,10 @@ describe.skipIf(!uri)('Monitor API with MongoDB', () => {
       enabled: true,
       status: 'PENDING',
       lastCheckedAt: null,
+      lastLatencyMs: null,
       uptimePercentage: null,
+      averageLatencyMs: null,
+      completedChecks: 0,
       createdAt: expect.any(String),
       updatedAt: expect.any(String),
     });

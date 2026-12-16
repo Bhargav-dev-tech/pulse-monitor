@@ -93,3 +93,16 @@ The default suite passed 104 tests. All 135 passed with isolated MongoDB.
 A separate server smoke test created a monitor, observed a scheduled result,
 triggered a manual check and verified both results after restart. The paused
 monitor was skipped and both servers shut down cleanly.
+
+## M4 · Monitor status and statistics
+
+Added observed status to monitor list and detail responses plus a rolling
+24-hour statistics endpoint. Uptime counts scheduled samples for the current
+URL version. Latency averages use successful scheduled checks and the chart
+keeps gaps where no healthy latency was recorded.
+
+The default suite passed 108 tests. All 144 passed with isolated MongoDB.
+The statistics tests verified 0% versus missing uptime, chart gaps, weighted
+latency, and exclusion of manual, expired and previous-target samples.
+A running server also returned a summary based on a manual result while the
+statistics counted only the scheduled result.

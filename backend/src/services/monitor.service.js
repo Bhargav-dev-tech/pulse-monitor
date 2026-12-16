@@ -25,10 +25,6 @@ export async function createMonitor(config) {
   }
 }
 
-export function listMonitors() {
-  return Monitor.find().sort({ createdAt: -1, _id: -1 }).lean().exec();
-}
-
 export function findDueMonitors({ now, limit, busyIds }) {
   return Monitor.find({
     enabled: true,
@@ -66,7 +62,7 @@ export function validateMonitorId(id) {
   }
 }
 
-function monitorNotFound() {
+export function monitorNotFound() {
   return new AppError(404, 'MONITOR_NOT_FOUND', 'Monitor not found.');
 }
 
