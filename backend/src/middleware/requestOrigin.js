@@ -19,8 +19,15 @@ function matchesListener(hostname, localAddress) {
 
 export function checkRequestOrigin(req, res, next) {
   const host = req.get('host');
+  const trustedHosts = new Set(
+    (process.env.TRUSTED_HOSTS ?? '').split(',').map((value) => value.trim().toLowerCase()),
+  );
   const target = host && !/[\s\\/@?#]/.test(host) ? URL.parse('http://' + host) : null;
-  if (!target || !matchesListener(target.hostname, req.socket.localAddress)) {
+  if (
+    !target ||
+    (!trustedHosts.has(host.toLowerCase()) &&
+      !matchesListener(target.hostname, req.socket.localAddress))
+  ) {
     throw new AppError(403, 'UNTRUSTED_HOST', 'Request host is not allowed.');
   }
 

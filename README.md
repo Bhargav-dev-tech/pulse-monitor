@@ -11,6 +11,19 @@ Screenshots use seeded demo observations.
 [Desktop monitor details](docs/screenshots/monitor-details.png) ·
 [Mobile monitor details](docs/screenshots/monitor-details-mobile.png)
 
+## Run with Docker Compose
+
+Install Docker with Compose, then run from the repository root.
+
+```sh
+docker compose up --build
+```
+
+Open [http://localhost:5173](http://localhost:5173). Compose starts MongoDB,
+the API and the Vite dashboard. MongoDB data persists in a named volume. Stop
+the services with `docker compose down`. To also delete stored monitor data,
+run `docker compose down -v`.
+
 ## Run locally
 
 Use Node.js 24 or newer, npm and MongoDB. Start MongoDB on
