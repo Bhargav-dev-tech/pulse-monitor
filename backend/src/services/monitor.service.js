@@ -1,6 +1,8 @@
 import mongoose from 'mongoose';
+import CheckResult from '../models/CheckResult.js';
 import Monitor from '../models/Monitor.js';
 import { AppError } from '../utils/AppError.js';
+import { withMonitorMutation } from './monitorActivity.js';
 
 function monitorWriteError(error) {
   if (error.code === 11000 && error.keyPattern?.url === 1) {
@@ -27,7 +29,7 @@ export function listMonitors() {
   return Monitor.find().sort({ createdAt: -1, _id: -1 }).lean().exec();
 }
 
-function validateMonitorId(id) {
+export function validateMonitorId(id) {
   if (!mongoose.isObjectIdOrHexString(id)) {
     throw new AppError(400, 'INVALID_MONITOR_ID', 'Monitor ID must be a 24-character hex string.');
   }
@@ -46,6 +48,13 @@ export async function getMonitor(id) {
 
 export async function updateMonitor(id, config) {
   validateMonitorId(id);
+  if (Object.hasOwn(config, 'url') || Object.hasOwn(config, 'enabled')) {
+    return withMonitorMutation(id, () => saveMonitorUpdate(id, config));
+  }
+  return saveMonitorUpdate(id, config);
+}
+
+async function saveMonitorUpdate(id, config) {
   const monitor = await Monitor.findById(id).exec();
   if (!monitor) throw monitorNotFound();
 
@@ -70,6 +79,9 @@ export async function updateMonitor(id, config) {
 
 export async function deleteMonitor(id) {
   validateMonitorId(id);
-  const { deletedCount } = await Monitor.deleteOne({ _id: id }).exec();
-  if (deletedCount === 0) throw monitorNotFound();
+  return withMonitorMutation(id, async () => {
+    const { deletedCount } = await Monitor.deleteOne({ _id: id }).exec();
+    await CheckResult.deleteMany({ monitorId: id }).exec();
+    if (deletedCount === 0) throw monitorNotFound();
+  });
 }

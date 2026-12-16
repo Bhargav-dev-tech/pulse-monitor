@@ -23,7 +23,7 @@ flowchart LR
 1. Validate the listener settings and MongoDB URI prefix. The MongoDB driver
    handles detailed URI parsing. Startup errors omit driver messages because
    those can include connection details.
-2. Wait for Mongoose to connect and initialize the monitor indexes before
+2. Wait for Mongoose to connect and initialize the model indexes before
    opening the HTTP listener. Server selection has a five-second timeout.
    Command buffering is disabled to avoid silently queuing model operations
    before a connection is available.
@@ -53,8 +53,9 @@ flowchart LR
   separate internal revision for edits. When a save depends on an older revision,
   the database rejects it and the API returns 409. URL, target version and due
   time are written together in the same document.
-- Deletion removes the monitor document. Once check history is introduced,
-  deletion will also need to coordinate with in-flight probes and stored results.
+- Deletion removes the monitor and its observations. If history cleanup fails,
+  the deleted monitor has no history endpoint. Retrying the deletion retries
+  cleanup, and the retention index also expires any remaining observations.
 
 ## HTTP probe
 
@@ -73,8 +74,23 @@ flowchart LR
   the status. Latency measures that elapsed time. HTTP 2xx counts as up.
 - Cancelled probes propagate cancellation so callers can discard that work.
   Other failures return classifications without raw DNS, socket or TLS details.
-  The probe currently returns one observation in memory. Persistence and
-  scheduling will call it in later increments.
+  Manual checks persist the observation. The scheduler will reuse the same
+  execution path.
+
+## Check execution and history
+
+- The execution guard reserves one of five slots before the first asynchronous
+  operation and prevents two checks for the same monitor in this process.
+  Manual checks are also limited to one recorded observation per monitor every
+  ten seconds.
+- Updates that submit a URL or enabled state and deletions block new checks,
+  cancel any active probe and wait for its slot to be released. A result insert
+  that has already started finishes before the mutation proceeds. This ordering
+  keeps deletion from leaving results inserted after its cleanup.
+- Observations carry the monitor ID and target version. History is queried for
+  the current target version with an explicit seven-day cutoff. MongoDB's TTL
+  index on `checkedAt` reclaims storage asynchronously.
+  [MongoDB TTL indexes](https://www.mongodb.com/docs/manual/core/index-ttl/)
 
 ## Monitoring design decisions
 
@@ -84,7 +100,5 @@ flowchart LR
   in-memory lock only coordinates checks within one Node.js process.
 - Every probe must validate the destination and connect to an approved address
   while preserving TLS hostname verification. Redirects stay disabled.
-- Separate monitor and observation collections allow a seven-day TTL on
-  observations. A URL change starts a new target version for statistics.
 - Uptime measures the share of successful scheduled checks over the last 24
   hours. Manual observations appear in history and cannot inflate uptime.

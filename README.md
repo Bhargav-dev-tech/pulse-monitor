@@ -4,8 +4,8 @@ Pulse is an API monitoring project for developers who need to see which endpoint
 are available, how quickly they respond and how their health changes over time.
 
 The current milestone provides a React preview, an Express API for managing
-monitor configurations in MongoDB and a tested HTTP probe. Manual and scheduled
-checks will use the probe once it is wired into the application.
+monitor configurations in MongoDB, manual HTTP checks and check history.
+Scheduled checks are planned.
 
 ## Run locally
 
@@ -73,7 +73,8 @@ curl -i http://127.0.0.1:5000/api/v1/monitors \
 The optional `intervalSeconds` accepts 30, 60, 300 or 900 seconds and defaults
 to 60. The optional `enabled` flag defaults to `true`. Successful responses wrap
 records in `data`. Enabled monitors show `PENDING` and disabled monitors show
-`PAUSED`. Last-check time and uptime remain `null` until checks are implemented.
+`PAUSED` in the configuration response. Use the check history endpoint for
+observed status and latency. Monitor summaries will include those results later.
 
 Send a JSON object with the fields to change in a PATCH request. Send
 `{"enabled":false}` to pause or `{"enabled":true}` to resume. A resume or URL
@@ -85,6 +86,22 @@ monitor returns 404. Database connection errors and timeouts return 503.
 
 A duplicate normalized URL or a conflicting edit returns 409. Reload the
 monitor before retrying a conflicting edit.
+
+### Health checks
+
+| Method and path                    | Response                                   |
+| ---------------------------------- | ------------------------------------------ |
+| `POST /api/v1/monitors/:id/checks` | 201 with a recorded manual observation     |
+| `GET /api/v1/monitors/:id/checks`  | 200 with recent observations, newest first |
+
+The manual request takes no configuration. A recorded timeout, blocked
+destination or unhealthy HTTP response still returns 201 with status `DOWN`
+and a sanitized `errorCode`. Paused, busy or cancelled checks return 409. When
+all five check slots are busy or a manual check was recorded in the past ten
+seconds for this monitor, the API returns 429.
+
+History is limited to the current URL version and the last seven days. The
+`limit` query parameter defaults to 20 and accepts 1 to 100.
 
 ## Development
 
@@ -103,7 +120,7 @@ requests to Express using temporary ports. The default suite simulates database
 readiness and runs without MongoDB or a development server. Probe tests use
 controlled DNS answers and loopback HTTP fixtures.
 
-To include the monitor persistence and HTTP integration tests, set
+To include the MongoDB persistence and API integration tests, set
 `PULSE_TEST_MONGODB_URI` to a disposable MongoDB instance. Each suite creates and
 drops its own randomly named database on that instance.
 

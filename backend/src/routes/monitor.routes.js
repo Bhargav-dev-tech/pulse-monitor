@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import { createCheck, listChecks } from '../controllers/check.controller.js';
 import { create, getById, list, remove, update } from '../controllers/monitor.controller.js';
 
 const router = Router();
@@ -8,5 +9,7 @@ router.get('/', list);
 router.get('/:id', getById);
 router.patch('/:id', update);
 router.delete('/:id', remove);
+router.post('/:id/checks', createCheck);
+router.get('/:id/checks', listChecks);
 
 export default router;

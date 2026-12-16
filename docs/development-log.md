@@ -69,4 +69,16 @@ destination outcomes.
 The default suite passed 92 tests. All 107 passed with isolated MongoDB.
 A separate loopback HTTPS smoke test confirmed that the original host reached
 the server in both the HTTP header and TLS SNI. Node rejected a certificate for
-a mismatched hostname. The probe has yet to be wired into the application.
+a mismatched hostname.
+
+## M3 · Manual checks and history
+
+Added manual execution, persisted observations, history reads and retention
+indexes. Checks in flight are cancelled before a target edit, pause or deletion.
+If an observation insert is already in progress, deletion waits for it before
+removing the monitor and its history.
+
+The default suite passed 99 tests. All 126 passed with isolated MongoDB,
+including concurrent manual checks, cancellation, deletion during an insert
+and the history cutoff. A schema check uncovered that network failures needed
+an explicit nullable HTTP status validator. A persistence test now covers it.
