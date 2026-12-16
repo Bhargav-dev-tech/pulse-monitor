@@ -7,6 +7,7 @@ import {
   runManualCheck,
   updateMonitor,
 } from '../api/monitors.js';
+import { checkFeedback } from '../format/monitors.js';
 
 const INTERVALS = [
   [30, '30 seconds'],
@@ -15,26 +16,11 @@ const INTERVALS = [
   [900, '15 minutes'],
 ];
 
-const FAILURE_MESSAGES = {
-  TIMEOUT: 'The endpoint timed out.',
-  DNS_ERROR: 'The hostname could not be resolved.',
-  CONNECTION_ERROR: 'The connection failed.',
-  TLS_ERROR: 'TLS verification or negotiation failed.',
-  DESTINATION_BLOCKED: 'The destination is blocked by the public address policy.',
-};
-
-function checkFeedback(result) {
-  const status = result.status === 'UP' ? 'Endpoint is up.' : 'Endpoint is down.';
-  const details = result.statusCode
-    ? `HTTP ${result.statusCode} in ${result.latencyMs} ms.`
-    : FAILURE_MESSAGES[result.errorCode];
-  return details ? `${status} ${details}` : status;
-}
-
 export function MonitorDialog({ monitor, onClose, onSaved, onDeleted, onRefresh, fallbackFocus }) {
   const dialog = useRef(null);
   const nameField = useRef(null);
   const keepButton = useRef(null);
+  const deleted = useRef(false);
   const [current, setCurrent] = useState(monitor);
   const [values, setValues] = useState({
     name: monitor?.name ?? '',
@@ -53,7 +39,7 @@ export function MonitorDialog({ monitor, onClose, onSaved, onDeleted, onRefresh,
     element.showModal();
     return () => {
       if (element.open) element.close();
-      if (opener?.isConnected && opener !== document.body) opener.focus();
+      if (!deleted.current && opener?.isConnected && opener !== document.body) opener.focus();
       else fallbackFocus.current?.focus();
     };
   }, [fallbackFocus]);
@@ -134,6 +120,7 @@ export function MonitorDialog({ monitor, onClose, onSaved, onDeleted, onRefresh,
   function remove() {
     void perform('delete', async () => {
       await deleteMonitor(current.id);
+      deleted.current = true;
       onDeleted(current);
       onClose();
     });

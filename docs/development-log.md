@@ -142,3 +142,16 @@ keeps its draft and displays validation errors if a write is rejected.
 All 11 frontend tests and 150 backend tests passed with isolated MongoDB.
 Firefox verified keyboard dismissal, focus restoration, field errors, all
 monitor actions and history removal after confirmed deletion.
+
+## M5 · Check history and latency chart
+
+Added a directly linked monitor details page with a 24-hour Recharts latency
+chart and up to 20 recent checks. The line preserves gaps for missing latency.
+Manual results update the history while uptime continues to use scheduled
+checks. The chart code loads when a details page is opened.
+
+All 15 frontend tests and 150 backend tests passed with isolated MongoDB.
+Firefox verified chart gaps, history, a manual check, direct link reload and
+the empty state at desktop and mobile sizes. A regression check caught an
+issue restoring focus after deletion. The dialog now explicitly returns
+focus to Add monitor when its opener is removed.

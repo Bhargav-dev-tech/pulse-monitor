@@ -1,0 +1,100 @@
+.details-page {
+  padding-top: 2rem;
+}
+
+.back-link {
+  display: inline-block;
+  margin-bottom: 1.35rem;
+  color: var(--indigo);
+  font-size: 0.875rem;
+  font-weight: 650;
+  text-decoration: none;
+}
+
+.back-link:hover {
+  text-decoration: underline;
+}
+
+.detail-heading {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.detail-heading h1:focus {
+  outline: none;
+}
+
+.detail-url {
+  font-size: 0.9rem;
+}
+
+.details-page .heading-actions {
+  flex-shrink: 0;
+}
+
+.detail-summary {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.detail-summary .status-badge {
+  vertical-align: middle;
+}
+
+.metric-note,
+.section-meta {
+  color: var(--text-muted);
+  font-size: 0.8125rem;
+}
+
+.metric-note {
+  display: block;
+  margin-top: 0.3rem;
+  font-weight: 400;
+}
+
+.details-page .endpoints + .endpoints {
+  margin-top: 1.5rem;
+}
+
+.latency-chart {
+  height: 15rem;
+  min-width: 0;
+  margin: 0.8rem 0.85rem 0;
+}
+
+.chart-note {
+  border-top: 1px solid var(--line);
+}
+
+.history-table {
+  min-width: 45rem;
+}
+
+.history-table tbody th {
+  width: auto;
+}
+
+.history-table tbody tr:last-child > * {
+  border-bottom: none;
+}
+
+@media (max-width: 44rem) {
+  .detail-summary {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .detail-summary > div:first-child {
+    display: block;
+    grid-column: auto;
+    padding-inline: 0.65rem;
+  }
+
+  .detail-summary > div:first-child dd {
+    margin-top: 0.4rem;
+  }
+
+  .latency-chart {
+    height: 13rem;
+    margin-inline: 0.3rem;
+  }
+}

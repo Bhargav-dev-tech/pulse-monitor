@@ -3,9 +3,9 @@
 Pulse is an API monitoring project for developers who need to see which endpoints
 are available, how quickly they respond and how their health changes over time.
 
-Pulse has a live React dashboard for monitor status, 24-hour uptime and
-latency. Use it to manage monitors and run manual checks. The Express API
-also runs scheduled checks and serves check history.
+Pulse has a live React dashboard for monitor status, 24-hour uptime, latency
+and check history. Use it to manage monitors and run manual checks. The
+Express API keeps running scheduled checks while the browser is closed.
 
 ## Run locally
 
@@ -31,8 +31,10 @@ For example, use `PULSE_API_TARGET=http://127.0.0.1:5001 npm run dev:frontend`
 if the backend port is 5001.
 
 Choose **Add monitor** to register an endpoint. Select a monitor's name to
-edit it, pause or resume monitoring, or run a manual check. Deleting a monitor
-requires confirmation and also removes its check history.
+open its 24-hour latency chart and the 20 most recent checks. Run a manual
+check from that page to refresh its history. Use **Manage** on the dashboard
+to edit, pause, resume or delete a monitor. Confirming deletion also removes
+its check history.
 
 ### Backend settings
 

@@ -1,21 +1,5 @@
-export const STATUS_LABELS = { UP: 'Up', DOWN: 'Down', PENDING: 'Pending', PAUSED: 'Paused' };
-
-const uptime = new Intl.NumberFormat(undefined, {
-  style: 'percent',
-  minimumFractionDigits: 2,
-  maximumFractionDigits: 2,
-});
-const latency = new Intl.NumberFormat(undefined, {
-  style: 'unit',
-  unit: 'millisecond',
-  unitDisplay: 'short',
-});
-const checkTime = new Intl.DateTimeFormat(undefined, {
-  month: 'short',
-  day: 'numeric',
-  hour: 'numeric',
-  minute: '2-digit',
-});
+import { formatCheckTime, formatLatency, formatUptime } from '../format/monitors.js';
+import { StatusBadge } from './StatusBadge.jsx';
 
 export function MonitorTable({ monitors, onManage }) {
   return (
@@ -38,23 +22,25 @@ export function MonitorTable({ monitors, onManage }) {
           {monitors.map((monitor) => (
             <tr key={monitor.id}>
               <th scope="row">
-                <button
-                  type="button"
-                  className="monitor-name text-button"
-                  aria-label={`Manage ${monitor.name}`}
-                  onClick={() => onManage(monitor)}
-                >
-                  {monitor.name}
-                </button>{' '}
+                <div className="monitor-links">
+                  <a className="monitor-name" href={`#/monitors/${monitor.id}`}>
+                    {monitor.name}
+                  </a>
+                  <button
+                    type="button"
+                    className="manage-link text-button"
+                    aria-label={`Manage ${monitor.name}`}
+                    onClick={() => onManage(monitor)}
+                  >
+                    Manage
+                  </button>
+                </div>
                 <span className="monitor-url" title={monitor.url}>
                   {monitor.url}
                 </span>
               </th>
               <td>
-                <span className={'status-badge status-' + monitor.status.toLowerCase()}>
-                  <span className="status-dot" aria-hidden="true" />
-                  {STATUS_LABELS[monitor.status]}
-                </span>
+                <StatusBadge status={monitor.status} />
               </td>
               <td
                 className="numeric"
@@ -64,7 +50,7 @@ export function MonitorTable({ monitors, onManage }) {
                   <span className="muted">—</span>
                 ) : (
                   <span title={monitor.completedChecks + ' scheduled checks'}>
-                    {uptime.format(monitor.uptimePercentage / 100)}
+                    {formatUptime(monitor.uptimePercentage)}
                   </span>
                 )}
               </td>
@@ -75,13 +61,13 @@ export function MonitorTable({ monitors, onManage }) {
                 {monitor.averageLatencyMs == null ? (
                   <span className="muted">—</span>
                 ) : (
-                  latency.format(monitor.averageLatencyMs)
+                  formatLatency(monitor.averageLatencyMs)
                 )}
               </td>
               <td className="muted check-time">
                 {monitor.lastCheckedAt ? (
                   <time dateTime={monitor.lastCheckedAt} title={monitor.lastCheckedAt}>
-                    {checkTime.format(new Date(monitor.lastCheckedAt))}
+                    {formatCheckTime(monitor.lastCheckedAt)}
                   </time>
                 ) : (
                   'Never'

@@ -119,6 +119,8 @@ button:disabled {
   font-size: 1.16rem;
   font-weight: 750;
   letter-spacing: -0.04em;
+  color: inherit;
+  text-decoration: none;
 }
 
 .brand-mark {
@@ -333,7 +335,25 @@ tbody tr:hover {
 }
 
 .monitor-name {
+  color: var(--indigo);
   font-weight: 680;
+  text-decoration: none;
+}
+
+.monitor-name:hover {
+  text-decoration: underline;
+}
+
+.monitor-links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.2rem 0.7rem;
+}
+
+.manage-link {
+  color: var(--text-muted);
+  font-size: 0.75rem;
 }
 
 .monitor-url {

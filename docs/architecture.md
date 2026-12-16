@@ -153,3 +153,8 @@ flowchart LR
   successful write, the dashboard applies the API's response and replaces any
   older list request. Manual checks refresh summaries even when the observation
   reports a down endpoint.
+- Monitor details use a hash link that can be opened directly. The page loads
+  the monitor, statistics and recent checks together, while the dashboard
+  stops polling. Recharts loads with the details page and leaves gaps for
+  buckets without successful latency measurements.
+  [Recharts line options](https://recharts.github.io/en-US/api/Line/)

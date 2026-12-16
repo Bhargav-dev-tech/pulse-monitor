@@ -69,3 +69,16 @@ export function deleteMonitor(id) {
 export function runManualCheck(id) {
   return send(monitorPath(id) + '/checks', 'POST');
 }
+
+export async function fetchMonitorDetails(id, signal) {
+  const path = monitorPath(id);
+  const [monitor, statistics, checks] = await Promise.all([
+    request(path, { signal }),
+    request(path + '/stats?range=24h', { signal }),
+    request(path + '/checks?limit=20', { signal }),
+  ]);
+  if (!monitor || !Array.isArray(checks) || !Array.isArray(statistics?.series)) {
+    throw new Error('The Pulse API returned unexpected monitor details.');
+  }
+  return { monitor, statistics, checks };
+}
