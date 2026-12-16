@@ -29,6 +29,37 @@ export function listMonitors() {
   return Monitor.find().sort({ createdAt: -1, _id: -1 }).lean().exec();
 }
 
+export function findDueMonitors({ now, limit, busyIds }) {
+  return Monitor.find({
+    enabled: true,
+    nextCheckAt: { $lte: now },
+    _id: { $nin: busyIds },
+  })
+    .sort({ nextCheckAt: 1 })
+    .limit(limit)
+    .select('_id')
+    .lean()
+    .exec();
+}
+
+export async function advanceMonitorSchedule(monitor) {
+  const now = Date.now();
+  if (!monitor.nextCheckAt || monitor.nextCheckAt.getTime() > now) return false;
+
+  const updated = await Monitor.updateOne(
+    {
+      _id: monitor._id,
+      enabled: true,
+      targetVersion: monitor.targetVersion,
+      intervalSeconds: monitor.intervalSeconds,
+      nextCheckAt: monitor.nextCheckAt,
+    },
+    { $set: { nextCheckAt: new Date(now + monitor.intervalSeconds * 1000) } },
+    { timestamps: false },
+  ).exec();
+  return updated.matchedCount === 1;
+}
+
 export function validateMonitorId(id) {
   if (!mongoose.isObjectIdOrHexString(id)) {
     throw new AppError(400, 'INVALID_MONITOR_ID', 'Monitor ID must be a 24-character hex string.');

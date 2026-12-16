@@ -4,6 +4,13 @@ const MAX_ACTIVE_CHECKS = 5;
 const checks = new Map();
 const mutations = new Map();
 
+export function getCheckCapacity() {
+  return {
+    slots: MAX_ACTIVE_CHECKS - checks.size,
+    busyIds: [...new Set([...checks.keys(), ...mutations.keys()])],
+  };
+}
+
 export async function withMonitorCheck(id, check) {
   const key = id.toString().toLowerCase();
   if (mutations.has(key)) {

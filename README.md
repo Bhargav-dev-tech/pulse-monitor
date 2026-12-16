@@ -3,9 +3,8 @@
 Pulse is an API monitoring project for developers who need to see which endpoints
 are available, how quickly they respond and how their health changes over time.
 
-The current milestone provides a React preview, an Express API for managing
-monitor configurations in MongoDB, manual HTTP checks and check history.
-Scheduled checks are planned.
+The current milestone provides a React preview and an Express API for managing
+monitors, running manual and scheduled HTTP checks and reading check history.
 
 ## Run locally
 
@@ -103,6 +102,12 @@ seconds for this monitor, the API returns 429.
 History is limited to the current URL version and the last seven days. The
 `limit` query parameter defaults to 20 and accepts 1 to 100.
 
+The scheduler starts with the API and polls every five seconds when idle.
+Enabled monitors are checked in due-time order using the same five slots as
+manual checks. A restart resumes from the due times stored in MongoDB. An
+overdue monitor gets one check and is then scheduled from the current time.
+Run one backend process per database. The check guard is process-local.
+
 ## Development
 
 | Command                | Purpose                                  |
@@ -122,7 +127,8 @@ controlled DNS answers and loopback HTTP fixtures.
 
 To include the MongoDB persistence and API integration tests, set
 `PULSE_TEST_MONGODB_URI` to a disposable MongoDB instance. Each suite creates and
-drops its own randomly named database on that instance.
+drops its own randomly named database on that instance. Scheduler unit tests
+use fake timers so the default test run does not wait for real check intervals.
 
 ```sh
 PULSE_TEST_MONGODB_URI=mongodb://127.0.0.1:27017 npm test

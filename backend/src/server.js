@@ -5,8 +5,10 @@ import { connectDatabase, disconnectDatabase } from './config/database.js';
 import { readConfig } from './config/env.js';
 import CheckResult from './models/CheckResult.js';
 import Monitor from './models/Monitor.js';
+import { createScheduler } from './services/scheduler.js';
 
 const server = createServer(app);
+const scheduler = createScheduler();
 let stopping = false;
 
 async function shutdown() {
@@ -20,10 +22,11 @@ async function shutdown() {
   deadline.unref();
 
   try {
-    // Let active handlers finish using MongoDB before closing the connection.
-    if (server.listening) {
-      await new Promise((resolve) => server.close(resolve));
-    }
+    // Drain HTTP handlers and scheduled checks while MongoDB is still connected.
+    const httpClosed = server.listening
+      ? new Promise((resolve) => server.close(resolve))
+      : undefined;
+    await Promise.all([scheduler.stop(), httpClosed]);
     await disconnectDatabase();
   } catch {
     console.error('Failed to close application resources.');
@@ -45,6 +48,7 @@ try {
   await once(server, 'listening');
   process.on('SIGINT', shutdown);
   process.on('SIGTERM', shutdown);
+  scheduler.start();
   console.log(`Pulse API listening on ${host} port ${port}`);
 } catch (error) {
   // Driver errors can contain connection details. Only configuration errors are safe to print.

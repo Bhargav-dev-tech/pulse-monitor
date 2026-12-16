@@ -1,7 +1,8 @@
 # Pulse architecture
 
-The React preview and Express API currently run independently. The diagram
-shows the planned single-instance application once monitoring is implemented.
+The React preview and Express API currently run independently. The backend
+performs scheduled and manual checks. The diagram includes the planned
+dashboard and statistics.
 
 ```mermaid
 flowchart LR
@@ -30,8 +31,9 @@ flowchart LR
 3. Check the connection state and send a ping with a one-second timeout on
    each readiness request. This adds a database round trip but can detect an
    outage before the driver's connection state changes.
-4. On SIGINT or SIGTERM, stop accepting requests, let existing handlers finish,
-   then disconnect Mongoose. A ten-second deadline bounds shutdown.
+4. On SIGINT or SIGTERM, stop accepting requests and stop scheduling checks.
+   Wait for active handlers and scheduled checks before disconnecting Mongoose.
+   A ten-second deadline bounds shutdown.
 
 ## Monitor configuration
 
@@ -74,8 +76,7 @@ flowchart LR
   the status. Latency measures that elapsed time. HTTP 2xx counts as up.
 - Cancelled probes propagate cancellation so callers can discard that work.
   Other failures return classifications without raw DNS, socket or TLS details.
-  Manual checks persist the observation. The scheduler will reuse the same
-  execution path.
+  Manual and scheduled checks persist observations through the same service.
 
 ## Check execution and history
 
@@ -91,6 +92,24 @@ flowchart LR
   the current target version with an explicit seven-day cutoff. MongoDB's TTL
   index on `checkedAt` reclaims storage asynchronously.
   [MongoDB TTL indexes](https://www.mongodb.com/docs/manual/core/index-ttl/)
+
+## Scheduler
+
+- One asynchronous polling loop queries enabled monitors in due-time order.
+  It skips busy monitors and selects at most the available number of slots.
+  It waits for that batch to settle before polling again, so slow probes can
+  delay dispatch. A failed database query backs off to a maximum delay of 30
+  seconds and a successful poll restores the five-second delay.
+- Each scheduled check re-reads its monitor under the shared guard. It advances
+  the due time with an atomic update that matches the expected schedule and
+  target. A concurrent reschedule can invalidate the update and skip the
+  probe. Manual checks leave the scheduled due time alone.
+  [MongoDB atomicity and concurrent writes](https://www.mongodb.com/docs/manual/core/write-operations-atomicity/)
+- The next due time is based on when the current check starts, which avoids
+  replaying missed intervals on restart. If the observation write later fails,
+  the due time stays advanced and the failure is logged without recording
+  downtime. The scheduler uses process-local coordination and runs in one
+  backend process.
 
 ## Monitoring design decisions
 

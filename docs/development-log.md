@@ -82,3 +82,14 @@ The default suite passed 99 tests. All 126 passed with isolated MongoDB,
 including concurrent manual checks, cancellation, deletion during an insert
 and the history cutoff. A schema check uncovered that network failures needed
 an explicit nullable HTTP status validator. A persistence test now covers it.
+
+## M3 · Scheduled checks
+
+Added a polling scheduler that shares the manual check guard. Schedule
+advancement compares the due time and target before writing, so a stale
+selection cannot replace a newer schedule.
+
+The default suite passed 104 tests. All 135 passed with isolated MongoDB.
+A separate server smoke test created a monitor, observed a scheduled result,
+triggered a manual check and verified both results after restart. The paused
+monitor was skipped and both servers shut down cleanly.

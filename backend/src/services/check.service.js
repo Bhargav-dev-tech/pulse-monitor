@@ -1,7 +1,7 @@
 import CheckResult, { HISTORY_RETENTION_SECONDS } from '../models/CheckResult.js';
 import { AppError } from '../utils/AppError.js';
 import { probeHttp } from './httpProbe.service.js';
-import { getMonitor, validateMonitorId } from './monitor.service.js';
+import { advanceMonitorSchedule, getMonitor, validateMonitorId } from './monitor.service.js';
 import { withMonitorCheck } from './monitorActivity.js';
 
 const MANUAL_COOLDOWN_MS = 10_000;
@@ -25,8 +25,11 @@ export function runMonitorCheck(id, trigger) {
       if (recent) {
         throw new AppError(429, 'CHECK_RATE_LIMIT', 'Wait ten seconds between manual checks.');
       }
+    } else if (!(await advanceMonitorSchedule(monitor))) {
+      return null;
     }
 
+    signal.throwIfAborted();
     const observation = await probeHttp(monitor.url, { signal });
     signal.throwIfAborted();
     return CheckResult.create({
