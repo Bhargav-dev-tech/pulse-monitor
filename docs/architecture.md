@@ -23,9 +23,10 @@ flowchart LR
 1. Validate the listener settings and MongoDB URI prefix. The MongoDB driver
    handles detailed URI parsing. Startup errors omit driver messages because
    those can include connection details.
-2. Wait for Mongoose to connect before opening the HTTP listener. Server
-   selection has a five-second timeout. Command buffering is disabled to
-   avoid silently queuing model operations before a connection is available.
+2. Wait for Mongoose to connect and initialize the monitor indexes before
+   opening the HTTP listener. Server selection has a five-second timeout.
+   Command buffering is disabled to avoid silently queuing model operations
+   before a connection is available.
 3. Check the connection state and send a ping with a one-second timeout on
    each readiness request. This adds a database round trip but can detect an
    outage before the driver's connection state changes.
@@ -40,10 +41,10 @@ flowchart LR
 - Store the normalized URL using Node's URL parser. Use HTTP on port 80 or
   HTTPS on port 443. The URL can include a path. Credentials, query strings
   and fragments are rejected. DNS and connection checks belong to the probe.
-- Use a unique URL index to let MongoDB reject duplicates even when two
-  writes arrive together. When routes are added, wait for index creation before
-  accepting writes. The index on `{ enabled: 1, nextCheckAt: 1 }` supports
-  querying enabled monitors in due-time order.
+- The unique URL index lets MongoDB reject duplicates even when two writes
+  arrive together. The service maps a duplicate URL error to HTTP 409. The
+  index on `{ enabled: 1, nextCheckAt: 1 }` supports querying enabled monitors
+  in due-time order.
 - New enabled monitors are due immediately. Disabled monitors start with no
   due time. The update service will recalculate due times and increment the
   target version when the URL changes.

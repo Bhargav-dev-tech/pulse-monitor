@@ -1,6 +1,31 @@
+import mongoose from 'mongoose';
+import { AppError } from '../utils/AppError.js';
+
 export function errorHandler(error, req, res, next) {
   if (res.headersSent) {
     return next(error);
+  }
+
+  if (error instanceof AppError) {
+    const { status, code, message, details } = error;
+    return res.status(status).json({ error: { code, message, details } });
+  }
+
+  if (error instanceof URIError && error.status === 400) {
+    return res.status(400).json({
+      error: { code: 'INVALID_PATH', message: 'Invalid request path.' },
+    });
+  }
+
+  if (
+    error instanceof mongoose.mongo.MongoServerSelectionError ||
+    error instanceof mongoose.mongo.MongoNetworkError ||
+    error instanceof mongoose.mongo.MongoOperationTimeoutError ||
+    error instanceof mongoose.mongo.MongoNotConnectedError
+  ) {
+    return res.status(503).json({
+      error: { code: 'DATABASE_UNAVAILABLE', message: 'Database unavailable.' },
+    });
   }
 
   switch (error.type) {

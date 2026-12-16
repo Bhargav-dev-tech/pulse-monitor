@@ -3,6 +3,7 @@ import { createServer } from 'node:http';
 import app from './app.js';
 import { connectDatabase, disconnectDatabase } from './config/database.js';
 import { readConfig } from './config/env.js';
+import Monitor from './models/Monitor.js';
 
 const server = createServer(app);
 let stopping = false;
@@ -34,6 +35,9 @@ try {
   const { host, port, mongoUri } = readConfig();
   stage = 'database connection';
   await connectDatabase(mongoUri);
+
+  stage = 'monitor index initialization';
+  await Monitor.init();
 
   stage = 'HTTP listener';
   server.listen(port, host);

@@ -3,8 +3,8 @@
 Pulse is an API monitoring project for developers who need to see which endpoints
 are available, how quickly they respond and how their health changes over time.
 
-The current milestone provides a React preview, an Express readiness endpoint
-and a MongoDB model for monitor configuration. Monitor routes and scheduled
+The current milestone provides a React preview and an Express API for creating
+and viewing monitor configurations in MongoDB. Edits, deletion and scheduled
 checks are planned.
 
 ## Run locally
@@ -52,6 +52,31 @@ Readiness describes Pulse itself, independent of any monitored endpoints.
 Unknown routes return 404. The JSON parser rejects malformed bodies (400),
 bodies over 16 KiB (413) and unsupported encodings including compression (415).
 
+### Monitors
+
+| Method and path            | Response                                             |
+| -------------------------- | ---------------------------------------------------- |
+| `POST /api/v1/monitors`    | 201 with the created monitor and a `Location` header |
+| `GET /api/v1/monitors`     | 200 with a list of monitors, newest first            |
+| `GET /api/v1/monitors/:id` | 200 with a single monitor                            |
+
+Create a monitor with a name and an absolute HTTP or HTTPS URL.
+
+```sh
+curl -i http://127.0.0.1:5000/api/v1/monitors \
+  -H 'Content-Type: application/json' \
+  -d '{"name":"Product API","url":"https://api.example.com/health"}'
+```
+
+The optional `intervalSeconds` accepts 30, 60, 300 or 900 seconds and defaults
+to 60. The optional `enabled` flag defaults to `true`. Successful responses wrap
+records in `data`. Enabled monitors show `PENDING` and disabled monitors show
+`PAUSED`. Last-check time and uptime remain `null` until checks are implemented.
+
+Invalid configuration or malformed IDs return 400. A valid ID with no matching
+monitor returns 404. A duplicate normalized URL returns 409. Database connection
+errors and timeouts return 503.
+
 ## Development
 
 | Command                | Purpose                                  |
@@ -68,9 +93,9 @@ and `backend/` (Express and Mongoose). Vitest runs the tests. Supertest sends
 requests to Express using temporary ports. The default suite simulates database
 readiness and runs without MongoDB or a development server.
 
-To include the monitor persistence tests, set `PULSE_TEST_MONGODB_URI` to a
-disposable MongoDB instance. The suite creates and drops a randomly named
-database on that instance.
+To include the monitor persistence and HTTP integration tests, set
+`PULSE_TEST_MONGODB_URI` to a disposable MongoDB instance. Each suite creates and
+drops its own randomly named database on that instance.
 
 ```sh
 PULSE_TEST_MONGODB_URI=mongodb://127.0.0.1:27017 npm test

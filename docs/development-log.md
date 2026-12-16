@@ -39,3 +39,12 @@ version. HTTP routes and schedule updates will use this model in later increment
 The default suite passed 54 tests. With an isolated MongoDB instance, all 57
 passed. The persistence tests read back a stored monitor, verified the due-time
 index and observed a duplicate-key error on one of two concurrent writes.
+
+## M2 · Monitor creation and retrieval
+
+Added create, list and detail routes. Startup waits for the monitor indexes so
+the first writes are subject to the unique URL constraint.
+
+All 66 tests passed with isolated MongoDB. Concurrent duplicate POST requests
+returned one HTTP 201 and one HTTP 409. Startup, readiness after a database
+outage and signal-driven shutdown were also verified separately.
