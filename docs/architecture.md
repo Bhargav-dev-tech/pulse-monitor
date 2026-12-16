@@ -25,9 +25,11 @@ flowchart LR
    handles detailed URI parsing. Startup errors omit driver messages because
    those can include connection details.
 2. Wait for Mongoose to connect and initialize the model indexes before
-   opening the HTTP listener. Server selection has a five-second timeout.
-   Command buffering is disabled to avoid silently queuing model operations
-   before a connection is available.
+   opening the HTTP listener. Server selection, connection setup, connection
+   checkout and socket inactivity each have a five-second limit. Command
+   buffering is disabled. The driver leaves read retries to callers such as
+   the scheduler, which already backs off after a failure.
+   [MongoDB Node.js driver timeout options](https://www.mongodb.com/docs/drivers/node/current/connect/connection-options/csot/)
 3. Check the connection state and send a ping with a one-second timeout on
    each readiness request. This adds a database round trip but can detect an
    outage before the driver's connection state changes.
@@ -47,6 +49,8 @@ flowchart LR
   arrive together. The service maps a duplicate URL error to HTTP 409. The
   index on `{ enabled: 1, nextCheckAt: 1 }` supports querying enabled monitors
   in due-time order.
+- The instance supports up to 50 monitors. Creation serializes the count and
+  insert in one process so concurrent creates cannot both take the final slot.
 - New enabled monitors are due immediately. Disabled monitors start with no
   due time. Pausing clears the due time. Resuming or changing an enabled
   monitor's URL makes it due immediately. Changing only the interval schedules
@@ -133,3 +137,7 @@ flowchart LR
   without starting the scheduler.
 - Both triggers share a per-monitor lock and a global concurrency limit. An
   in-memory lock only coordinates checks within one Node.js process.
+- The management API is designed for local use. It checks that the Host header
+  addresses the listener and accepts browser writes only from the same origin.
+  The Vite proxy must preserve Host when forwarding those requests.
+  [OWASP guidance on verifying request origins](https://cheatsheetseries.owasp.org/cheatsheets/Cross-Site_Request_Forgery_Prevention_Cheat_Sheet.html)

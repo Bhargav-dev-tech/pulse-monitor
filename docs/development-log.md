@@ -106,3 +106,16 @@ The statistics tests verified 0% versus missing uptime, chart gaps, weighted
 latency, and exclusion of manual, expired and previous-target samples.
 A running server also returned a summary based on a manual result while the
 statistics counted only the scheduled result.
+
+## M4 · Backend resilience review
+
+Enforced the 50-monitor cap for concurrent creates and added host and
+same-origin checks to the local API. Replaced the readiness ping's ignored
+driver timeout option with cancellation. Added per-stage database timeouts
+and let the scheduler and UI handle read retries.
+
+The default suite passed 113 tests. All 150 passed with isolated MongoDB.
+While the database process was paused, readiness returned 503 in 1.01 seconds
+and the monitor list returned 503 in 5.01 seconds. Readiness recovered after
+the process resumed. A loopback HTTPS check verified certificate hostname
+matching, and npm audit reported zero known vulnerabilities.

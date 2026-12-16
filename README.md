@@ -31,6 +31,10 @@ The backend scripts load `backend/.env` when present. Shell variables take
 precedence. Keep credentials in local settings and leave the API on loopback
 because it has no authentication.
 
+The local API accepts requests addressed to the listener. Browser writes must
+use the same origin. A local development proxy should preserve the browser's
+`Host` header. Command-line clients can use the API directly.
+
 | Variable      | Default     | Purpose                                                    |
 | ------------- | ----------- | ---------------------------------------------------------- |
 | `MONGODB_URI` | Required    | MongoDB URI, for example `mongodb://127.0.0.1:27017/pulse` |
@@ -89,6 +93,9 @@ monitor returns 404. Database connection errors and timeouts return 503.
 
 A duplicate normalized URL or a conflicting edit returns 409. Reload the
 monitor before retrying a conflicting edit.
+
+One backend process supports up to 50 monitors. At capacity, creation returns
+409 with `MONITOR_LIMIT_REACHED`. Deleting a monitor frees a slot.
 
 ### Health checks
 

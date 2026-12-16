@@ -10,6 +10,8 @@ describe('database readiness', () => {
   });
 
   it('requires a successful bounded ping even when connected', async () => {
+    const controller = new AbortController();
+    const timeout = vi.spyOn(AbortSignal, 'timeout').mockReturnValue(controller.signal);
     const command = vi
       .fn()
       .mockRejectedValueOnce(new Error('Timeout'))
@@ -21,6 +23,7 @@ describe('database readiness', () => {
 
     expect(await isDatabaseReady()).toBe(false);
     expect(await isDatabaseReady()).toBe(true);
-    expect(command).toHaveBeenCalledWith({ ping: 1 }, { timeoutMS: 1000 });
+    expect(timeout).toHaveBeenCalledWith(1000);
+    expect(command).toHaveBeenCalledWith({ ping: 1 }, { signal: controller.signal });
   });
 });

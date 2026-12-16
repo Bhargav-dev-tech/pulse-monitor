@@ -21,7 +21,8 @@ export function errorHandler(error, req, res, next) {
     error instanceof mongoose.mongo.MongoServerSelectionError ||
     error instanceof mongoose.mongo.MongoNetworkError ||
     error instanceof mongoose.mongo.MongoOperationTimeoutError ||
-    error instanceof mongoose.mongo.MongoNotConnectedError
+    error instanceof mongoose.mongo.MongoNotConnectedError ||
+    (error instanceof mongoose.mongo.MongoDriverError && error.name === 'WaitQueueTimeoutError')
   ) {
     return res.status(503).json({
       error: { code: 'DATABASE_UNAVAILABLE', message: 'Database unavailable.' },

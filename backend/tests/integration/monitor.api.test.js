@@ -70,10 +70,15 @@ describe('Monitor API request validation', () => {
       });
   });
 
-  it('returns a sanitized 503 when the database is unavailable', async () => {
-    vi.spyOn(Monitor, 'create').mockRejectedValueOnce(
-      new mongoose.mongo.MongoNotConnectedError('Private connection details'),
-    );
+  it.each([
+    new mongoose.mongo.MongoNotConnectedError('Private connection details'),
+    Object.defineProperty(new mongoose.mongo.MongoDriverError('Private pool details'), 'name', {
+      value: 'WaitQueueTimeoutError',
+    }),
+  ])('returns a sanitized 503 for database unavailability (%s)', async (error) => {
+    vi.spyOn(Monitor, 'countDocuments').mockReturnValueOnce({
+      exec: () => Promise.reject(error),
+    });
 
     await request(app)
       .post(path)
@@ -173,6 +178,29 @@ describe.skipIf(!uri)('Monitor API with MongoDB', () => {
       error: { code: 'DUPLICATE_URL', message: 'A monitor already exists for this URL.' },
     });
     expect(await Monitor.countDocuments()).toBe(1);
+  });
+
+  it('allows one concurrent create at the final slot and frees capacity when deleted', async () => {
+    await Monitor.insertMany(
+      Array.from({ length: 49 }, (_, index) => ({
+        name: 'Seed monitor',
+        url: 'https://example.com/monitor/' + index,
+      })),
+    );
+    const results = await Promise.all([
+      request(app).post(path).send({ name: 'First', url: 'https://example.com/first' }),
+      request(app).post(path).send({ name: 'Second', url: 'https://example.com/second' }),
+    ]);
+
+    expect(results.map(({ status }) => status).sort()).toEqual([201, 409]);
+    expect(results.find(({ status }) => status === 409).body.error.code).toBe(
+      'MONITOR_LIMIT_REACHED',
+    );
+    expect(await Monitor.countDocuments()).toBe(50);
+    const created = results.find(({ status }) => status === 201);
+    await request(app).delete(created.headers.location).expect(204);
+    await request(app).post(path).send({ name: 'New', url: 'https://example.com/new' }).expect(201);
+    expect(await Monitor.countDocuments()).toBe(50);
   });
 
   it('preserves the schedule and version on rename or equivalent URL edits', async () => {

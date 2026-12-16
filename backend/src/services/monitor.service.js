@@ -4,6 +4,9 @@ import Monitor from '../models/Monitor.js';
 import { AppError } from '../utils/AppError.js';
 import { withMonitorMutation } from './monitorActivity.js';
 
+const MAX_MONITORS = 50;
+let createQueue = Promise.resolve();
+
 function monitorWriteError(error) {
   if (error.code === 11000 && error.keyPattern?.url === 1) {
     return new AppError(409, 'DUPLICATE_URL', 'A monitor already exists for this URL.');
@@ -17,12 +20,24 @@ function monitorWriteError(error) {
   return error;
 }
 
-export async function createMonitor(config) {
-  try {
-    return await Monitor.create(config);
-  } catch (error) {
-    throw monitorWriteError(error);
-  }
+export function createMonitor(config) {
+  // Keep count and insert together within the single backend process.
+  const created = createQueue.then(async () => {
+    if ((await Monitor.countDocuments().exec()) >= MAX_MONITORS) {
+      throw new AppError(409, 'MONITOR_LIMIT_REACHED', 'Delete a monitor before adding another.');
+    }
+
+    try {
+      return await Monitor.create(config);
+    } catch (error) {
+      throw monitorWriteError(error);
+    }
+  });
+  createQueue = created.then(
+    () => undefined,
+    () => undefined,
+  );
+  return created;
 }
 
 export function findDueMonitors({ now, limit, busyIds }) {
