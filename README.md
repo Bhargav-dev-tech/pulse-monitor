@@ -3,32 +3,51 @@
 Pulse is an API monitoring project for developers who need to see which endpoints
 are available, how quickly they respond and how their health changes over time.
 
-The current milestone provides a local React preview and an Express health
-endpoint. MongoDB integration and endpoint monitoring are planned.
+The current milestone provides a React preview and an Express API that checks
+MongoDB readiness. Endpoint monitoring is planned.
 
 ## Run locally
 
-Use Node.js 24 or newer with npm. From the repository root, run
+Use Node.js 24 or newer with npm. Start a local MongoDB instance on port 27017
+or supply a connection string for a dedicated development database.
+From the repository root, install dependencies and create the local settings
+file if it does not already exist.
 
 ```sh
 npm ci
-npm run dev:backend
+cp -n backend/.env.example backend/.env
 ```
 
-In a second terminal, run `npm run dev:frontend` and open the URL printed by
-Vite. The two processes run independently and require no environment variables
-or database yet. Stop each with Ctrl+C.
+Run `npm run dev:backend` after checking the settings. In a second terminal, run
+`npm run dev:frontend` and open the URL printed by Vite. The preview runs
+independently of the API. Stop each process with Ctrl+C.
+
+### Backend settings
+
+The backend scripts load `backend/.env` when present. Shell variables take
+precedence. Keep credentials in local settings and leave the API on loopback
+because it has no authentication.
+
+| Variable      | Default     | Purpose                                                    |
+| ------------- | ----------- | ---------------------------------------------------------- |
+| `MONGODB_URI` | Required    | MongoDB URI, for example `mongodb://127.0.0.1:27017/pulse` |
+| `HOST`        | `127.0.0.1` | IP address or `localhost` for the HTTP listener            |
+| `PORT`        | `5000`      | HTTP port from 1 to 65535                                  |
 
 ## API
 
-Run `curl http://127.0.0.1:5000/api/v1/health` to check that Express is
-responding. A successful request returns HTTP 200 with the following body.
+Run `curl -i http://127.0.0.1:5000/api/v1/health` to check readiness. The API
+starts listening after MongoDB connects. A successful database ping returns
+HTTP 200 with the following body.
 
 ```json
 { "data": { "status": "ok" } }
 ```
 
-This reports API availability only. Errors use `{ "error": { "code": "...", "message": "..." } }`.
+If MongoDB becomes unavailable, the API returns HTTP 503 with
+`{ "error": { "code": "DATABASE_UNAVAILABLE", "message": "Database unavailable." } }`.
+Readiness describes Pulse itself, independent of any monitored endpoints.
+
 Unknown routes return 404. The JSON parser rejects malformed bodies (400),
 bodies over 16 KiB (413) and unsupported encodings including compression (415).
 
@@ -37,16 +56,16 @@ bodies over 16 KiB (413) and unsupported encodings including compression (415).
 | Command                | Purpose                                  |
 | ---------------------- | ---------------------------------------- |
 | `npm test`             | Run all available workspace test suites  |
-| `npm run test:backend` | Run the API integration tests            |
+| `npm run test:backend` | Run backend unit and integration tests   |
 | `npm run lint`         | Check JavaScript and JSX with ESLint     |
 | `npm run format:check` | Check formatting with Prettier           |
 | `npm run format`       | Apply Prettier formatting                |
 | `npm run build`        | Build the frontend into `frontend/dist/` |
 
 The root npm workspace manages a single lockfile for `frontend/` (React and Vite)
-and `backend/` (Express). Vitest runs the API tests. Supertest sends requests
-directly to the Express application using temporary ports, so you can run tests
-with the development server stopped.
+and `backend/` (Express and Mongoose). Vitest runs the tests. Supertest sends
+requests to Express using temporary ports. The suite simulates database
+readiness, so it needs neither a running MongoDB instance nor a development server.
 
 ## Project notes
 

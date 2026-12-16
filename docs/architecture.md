@@ -18,7 +18,21 @@ flowchart LR
   Probe -->|HTTP or HTTPS| Endpoint[Public endpoint]
 ```
 
-## Design decisions
+## Current server lifecycle
+
+1. Validate the listener settings and MongoDB URI prefix. The MongoDB driver
+   handles detailed URI parsing. Startup errors omit driver messages because
+   those can include connection details.
+2. Wait for Mongoose to connect before opening the HTTP listener. Server
+   selection has a five-second timeout. Command buffering is disabled to
+   avoid silently queuing model operations before a connection is available.
+3. Check the connection state and send a ping with a one-second timeout on
+   each readiness request. This adds a database round trip but can detect an
+   outage before the driver's connection state changes.
+4. On SIGINT or SIGTERM, stop accepting requests, let existing handlers finish,
+   then disconnect Mongoose. A ten-second deadline bounds shutdown.
+
+## Monitoring design decisions
 
 - Express initialization stays separate from startup so API tests can run
   without starting the scheduler.

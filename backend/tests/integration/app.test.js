@@ -2,14 +2,27 @@ import express from 'express';
 import request from 'supertest';
 import { describe, expect, it, vi } from 'vitest';
 import app from '../../src/app.js';
+import { isDatabaseReady } from '../../src/config/database.js';
 import { errorHandler } from '../../src/middleware/errorHandler.js';
 
+vi.mock('../../src/config/database.js', () => ({ isDatabaseReady: vi.fn() }));
+
 describe('Pulse API', () => {
-  it('reports API availability as JSON', async () => {
+  it('reports readiness when the database responds', async () => {
+    isDatabaseReady.mockResolvedValueOnce(true);
     await request(app)
       .get('/api/v1/health')
       .expect('Content-Type', /json/)
+      .expect('Cache-Control', 'no-store')
       .expect(200, { data: { status: 'ok' } });
+  });
+
+  it('returns 503 while the database is unavailable', async () => {
+    isDatabaseReady.mockResolvedValueOnce(false);
+    await request(app)
+      .get('/api/v1/health')
+      .expect('Cache-Control', 'no-store')
+      .expect(503, { error: { code: 'DATABASE_UNAVAILABLE', message: 'Database unavailable.' } });
   });
 
   it('responds to unknown routes with a JSON error', async () => {
