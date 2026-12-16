@@ -1,0 +1,5 @@
+{
+  "name": "@pulse/backend",
+  "private": true,
+  "type": "module"
+}

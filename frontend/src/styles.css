@@ -1,0 +1,32 @@
+body {
+  margin: 0;
+  font-family: system-ui, sans-serif;
+  color: #182338;
+  background: #f8fafc;
+}
+
+main {
+  max-width: 48rem;
+  margin: 12vh auto;
+  padding: 0 1.5rem;
+}
+
+h1 {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding-bottom: 1.5rem;
+  border-bottom: 1px solid #dce2eb;
+  letter-spacing: -0.04em;
+}
+
+h2 {
+  margin: 2rem 0 0.5rem;
+  font-size: 1.25rem;
+}
+
+p {
+  margin: 0;
+  color: #46566e;
+  line-height: 1.6;
+}
