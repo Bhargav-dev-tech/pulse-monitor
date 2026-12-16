@@ -1,7 +1,7 @@
 # Pulse architecture
 
-The current implementation serves a React preview through Vite. The diagram
-shows the planned single-instance application.
+The React preview and Express API currently run independently. The diagram
+shows the planned single-instance application once monitoring is implemented.
 
 ```mermaid
 flowchart LR
