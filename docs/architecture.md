@@ -32,6 +32,22 @@ flowchart LR
 4. On SIGINT or SIGTERM, stop accepting requests, let existing handlers finish,
    then disconnect Mongoose. A ten-second deadline bounds shutdown.
 
+## Monitor configuration
+
+- Validate raw request fields before passing them to Mongoose, which can coerce
+  values such as the string `"60"` into numbers. Only the name, URL, interval and
+  enabled state are writable through the monitor input validator.
+- Store the normalized URL using Node's URL parser. Use HTTP on port 80 or
+  HTTPS on port 443. The URL can include a path. Credentials, query strings
+  and fragments are rejected. DNS and connection checks belong to the probe.
+- Use a unique URL index to let MongoDB reject duplicates even when two
+  writes arrive together. When routes are added, wait for index creation before
+  accepting writes. The index on `{ enabled: 1, nextCheckAt: 1 }` supports
+  querying enabled monitors in due-time order.
+- New enabled monitors are due immediately. Disabled monitors start with no
+  due time. The update service will recalculate due times and increment the
+  target version when the URL changes.
+
 ## Monitoring design decisions
 
 - Express initialization stays separate from startup so API tests can run

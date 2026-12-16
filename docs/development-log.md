@@ -29,3 +29,13 @@ All 23 automated tests passed. A separate local smoke test used an isolated
 MongoDB 8.2.1 instance. Readiness returned 200 while connected and 503 after
 MongoDB stopped. Invalid configuration, a port conflict and unavailable MongoDB
 each caused startup to exit with code 1. SIGINT and SIGTERM both exited cleanly.
+
+## M2 · Monitor schema and validation
+
+Added the monitor model, input validation and database indexes. The model
+normalizes URLs before saving them and assigns the initial schedule and target
+version. HTTP routes and schedule updates will use this model in later increments.
+
+The default suite passed 54 tests. With an isolated MongoDB instance, all 57
+passed. The persistence tests read back a stored monitor, verified the due-time
+index and observed a duplicate-key error on one of two concurrent writes.
