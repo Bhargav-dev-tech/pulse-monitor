@@ -1,4 +1,10 @@
-import { createMonitor, getMonitor, listMonitors } from '../services/monitor.service.js';
+import {
+  createMonitor,
+  deleteMonitor,
+  getMonitor,
+  listMonitors,
+  updateMonitor,
+} from '../services/monitor.service.js';
 import { AppError } from '../utils/AppError.js';
 import { validateMonitorInput } from '../validators/monitor.validator.js';
 
@@ -17,13 +23,17 @@ function serializeMonitor(monitor) {
   };
 }
 
-export async function create(req, res) {
-  const { value, errors } = validateMonitorInput(req.body);
+function readConfig(body, options) {
+  const { value, errors } = validateMonitorInput(body, options);
   if (errors) {
     throw new AppError(400, 'VALIDATION_ERROR', 'Monitor configuration is invalid.', errors);
   }
 
-  const data = serializeMonitor(await createMonitor(value));
+  return value;
+}
+
+export async function create(req, res) {
+  const data = serializeMonitor(await createMonitor(readConfig(req.body)));
   res.location(`${req.baseUrl}/${data.id}`).status(201).json({ data });
 }
 
@@ -35,4 +45,15 @@ export async function list(req, res) {
 export async function getById(req, res) {
   const monitor = await getMonitor(req.params.id);
   res.json({ data: serializeMonitor(monitor) });
+}
+
+export async function update(req, res) {
+  const config = readConfig(req.body, { partial: true });
+  const monitor = await updateMonitor(req.params.id, config);
+  res.json({ data: serializeMonitor(monitor) });
+}
+
+export async function remove(req, res) {
+  await deleteMonitor(req.params.id);
+  res.status(204).end();
 }

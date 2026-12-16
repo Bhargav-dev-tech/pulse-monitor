@@ -32,7 +32,7 @@ const monitorSchema = new mongoose.Schema(
       },
     },
   },
-  { timestamps: true },
+  { timestamps: true, optimisticConcurrency: true },
 );
 
 monitorSchema.index({ url: 1 }, { unique: true });

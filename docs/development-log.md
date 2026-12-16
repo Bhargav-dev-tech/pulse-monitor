@@ -48,3 +48,13 @@ the first writes are subject to the unique URL constraint.
 All 66 tests passed with isolated MongoDB. Concurrent duplicate POST requests
 returned one HTTP 201 and one HTTP 409. Startup, readiness after a database
 outage and signal-driven shutdown were also verified separately.
+
+## M2 · Monitor updates and deletion
+
+Completed monitor management with partial updates, pause and resume, and
+deletion. Verified that URL edits advance the target version and that an edit
+based on a stale revision cannot overwrite another edit or restore a deleted
+monitor.
+
+The default suite passed 61 tests. All 76 passed with isolated MongoDB, including
+the scheduling, duplicate URL and concurrent mutation cases.

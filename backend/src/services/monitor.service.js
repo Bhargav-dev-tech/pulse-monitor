@@ -2,14 +2,24 @@ import mongoose from 'mongoose';
 import Monitor from '../models/Monitor.js';
 import { AppError } from '../utils/AppError.js';
 
+function monitorWriteError(error) {
+  if (error.code === 11000 && error.keyPattern?.url === 1) {
+    return new AppError(409, 'DUPLICATE_URL', 'A monitor already exists for this URL.');
+  }
+  if (error instanceof mongoose.Error.VersionError) {
+    return new AppError(409, 'MONITOR_CONFLICT', 'Monitor changed. Reload it and try again.');
+  }
+  if (error instanceof mongoose.Error.DocumentNotFoundError) {
+    return monitorNotFound();
+  }
+  return error;
+}
+
 export async function createMonitor(config) {
   try {
     return await Monitor.create(config);
   } catch (error) {
-    if (error.code === 11000 && error.keyPattern?.url === 1) {
-      throw new AppError(409, 'DUPLICATE_URL', 'A monitor already exists for this URL.');
-    }
-    throw error;
+    throw monitorWriteError(error);
   }
 }
 
@@ -17,14 +27,49 @@ export function listMonitors() {
   return Monitor.find().sort({ createdAt: -1, _id: -1 }).lean().exec();
 }
 
-export async function getMonitor(id) {
+function validateMonitorId(id) {
   if (!mongoose.isObjectIdOrHexString(id)) {
     throw new AppError(400, 'INVALID_MONITOR_ID', 'Monitor ID must be a 24-character hex string.');
   }
+}
 
+function monitorNotFound() {
+  return new AppError(404, 'MONITOR_NOT_FOUND', 'Monitor not found.');
+}
+
+export async function getMonitor(id) {
+  validateMonitorId(id);
   const monitor = await Monitor.findById(id).lean().exec();
-  if (!monitor) {
-    throw new AppError(404, 'MONITOR_NOT_FOUND', 'Monitor not found.');
-  }
+  if (!monitor) throw monitorNotFound();
   return monitor;
+}
+
+export async function updateMonitor(id, config) {
+  validateMonitorId(id);
+  const monitor = await Monitor.findById(id).exec();
+  if (!monitor) throw monitorNotFound();
+
+  monitor.set(config);
+  const urlChanged = monitor.isModified('url');
+  if (urlChanged) monitor.targetVersion += 1;
+
+  if (!monitor.enabled) {
+    monitor.nextCheckAt = null;
+  } else if (urlChanged || monitor.isModified('enabled')) {
+    monitor.nextCheckAt = new Date();
+  } else if (monitor.isModified('intervalSeconds')) {
+    monitor.nextCheckAt = new Date(Date.now() + monitor.intervalSeconds * 1000);
+  }
+
+  try {
+    return await monitor.save();
+  } catch (error) {
+    throw monitorWriteError(error);
+  }
+}
+
+export async function deleteMonitor(id) {
+  validateMonitorId(id);
+  const { deletedCount } = await Monitor.deleteOne({ _id: id }).exec();
+  if (deletedCount === 0) throw monitorNotFound();
 }

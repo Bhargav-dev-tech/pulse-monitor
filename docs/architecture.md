@@ -46,8 +46,15 @@ flowchart LR
   index on `{ enabled: 1, nextCheckAt: 1 }` supports querying enabled monitors
   in due-time order.
 - New enabled monitors are due immediately. Disabled monitors start with no
-  due time. The update service will recalculate due times and increment the
-  target version when the URL changes.
+  due time. Pausing clears the due time. Resuming or changing an enabled
+  monitor's URL makes it due immediately. Changing only the interval schedules
+  the next check one new interval from the edit.
+- A normalized URL change increments the target version. Mongoose tracks a
+  separate internal revision for edits. When a save depends on an older revision,
+  the database rejects it and the API returns 409. URL, target version and due
+  time are written together in the same document.
+- Deletion removes the monitor document. Once check history is introduced,
+  deletion will also need to coordinate with in-flight probes and stored results.
 
 ## Monitoring design decisions
 

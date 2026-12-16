@@ -3,9 +3,8 @@
 Pulse is an API monitoring project for developers who need to see which endpoints
 are available, how quickly they respond and how their health changes over time.
 
-The current milestone provides a React preview and an Express API for creating
-and viewing monitor configurations in MongoDB. Edits, deletion and scheduled
-checks are planned.
+The current milestone provides a React preview and an Express API for managing
+monitor configurations in MongoDB. Scheduled checks are planned.
 
 ## Run locally
 
@@ -54,11 +53,13 @@ bodies over 16 KiB (413) and unsupported encodings including compression (415).
 
 ### Monitors
 
-| Method and path            | Response                                             |
-| -------------------------- | ---------------------------------------------------- |
-| `POST /api/v1/monitors`    | 201 with the created monitor and a `Location` header |
-| `GET /api/v1/monitors`     | 200 with a list of monitors, newest first            |
-| `GET /api/v1/monitors/:id` | 200 with a single monitor                            |
+| Method and path               | Response                                             |
+| ----------------------------- | ---------------------------------------------------- |
+| `POST /api/v1/monitors`       | 201 with the created monitor and a `Location` header |
+| `GET /api/v1/monitors`        | 200 with a list of monitors, newest first            |
+| `GET /api/v1/monitors/:id`    | 200 with a single monitor                            |
+| `PATCH /api/v1/monitors/:id`  | 200 with the updated monitor                         |
+| `DELETE /api/v1/monitors/:id` | 204 with an empty response                           |
 
 Create a monitor with a name and an absolute HTTP or HTTPS URL.
 
@@ -73,9 +74,16 @@ to 60. The optional `enabled` flag defaults to `true`. Successful responses wrap
 records in `data`. Enabled monitors show `PENDING` and disabled monitors show
 `PAUSED`. Last-check time and uptime remain `null` until checks are implemented.
 
+Send a JSON object with the fields to change in a PATCH request. Send
+`{"enabled":false}` to pause or `{"enabled":true}` to resume. A resume or URL
+change makes an enabled monitor due immediately. An interval-only change
+schedules the next check one new interval after the edit.
+
 Invalid configuration or malformed IDs return 400. A valid ID with no matching
-monitor returns 404. A duplicate normalized URL returns 409. Database connection
-errors and timeouts return 503.
+monitor returns 404. Database connection errors and timeouts return 503.
+
+A duplicate normalized URL or a conflicting edit returns 409. Reload the
+monitor before retrying a conflicting edit.
 
 ## Development
 

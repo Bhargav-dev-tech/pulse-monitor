@@ -46,6 +46,22 @@ describe('Monitor API request validation', () => {
     expect(findById).not.toHaveBeenCalled();
   });
 
+  it('rejects a malformed ID on update and deletion', async () => {
+    const invalidPath = path + '/invalid-id';
+    const updated = await request(app).patch(invalidPath).send({ name: 'New name' }).expect(400);
+    const deleted = await request(app).delete(invalidPath).expect(400);
+    expect(updated.body.error.code).toBe('INVALID_MONITOR_ID');
+    expect(deleted.body.error.code).toBe('INVALID_MONITOR_ID');
+  });
+
+  it('rejects an empty update or changes to server-managed fields', async () => {
+    const monitorPath = path + '/507f1f77bcf86cd799439011';
+    const empty = await request(app).patch(monitorPath).send({}).expect(400);
+    const managed = await request(app).patch(monitorPath).send({ targetVersion: 2 }).expect(400);
+    expect(empty.body.error.details[0].field).toBe('body');
+    expect(managed.body.error.details[0].field).toBe('targetVersion');
+  });
+
   it('handles invalid percent encoding in the request path', async () => {
     await request(app)
       .get(path + '/%ZZ')
@@ -154,5 +170,162 @@ describe.skipIf(!uri)('Monitor API with MongoDB', () => {
       error: { code: 'DUPLICATE_URL', message: 'A monitor already exists for this URL.' },
     });
     expect(await Monitor.countDocuments()).toBe(1);
+  });
+
+  it('preserves the schedule and version on rename or equivalent URL edits', async () => {
+    const nextCheckAt = new Date('2099-01-01T00:00:00Z');
+    const monitor = await Monitor.create({
+      name: 'API',
+      url: 'https://example.com/health',
+      nextCheckAt,
+    });
+    const response = await request(app)
+      .patch(path + '/' + monitor.id)
+      .send({ name: '  Product API ', url: 'HTTPS://EXAMPLE.COM:443/health' })
+      .expect(200);
+
+    expect(response.body.data.name).toBe('Product API');
+    expect(await Monitor.findById(monitor.id).lean()).toMatchObject({
+      nextCheckAt,
+      targetVersion: 1,
+    });
+  });
+
+  it('clears a paused schedule and makes a resumed monitor due immediately', async () => {
+    const monitor = await Monitor.create({ name: 'API', url: 'https://example.com' });
+    const monitorPath = path + '/' + monitor.id;
+
+    const paused = await request(app).patch(monitorPath).send({ enabled: false }).expect(200);
+    expect(paused.body.data).toMatchObject({ enabled: false, status: 'PAUSED' });
+    expect((await Monitor.findById(monitor.id)).nextCheckAt).toBeNull();
+    await request(app).patch(monitorPath).send({ intervalSeconds: 300 }).expect(200);
+    expect((await Monitor.findById(monitor.id)).nextCheckAt).toBeNull();
+
+    const beforeResume = Date.now();
+    const resumed = await request(app).patch(monitorPath).send({ enabled: true }).expect(200);
+    expect(resumed.body.data).toMatchObject({
+      enabled: true,
+      status: 'PENDING',
+      intervalSeconds: 300,
+    });
+    const stored = await Monitor.findById(monitor.id);
+    expect(stored.nextCheckAt.getTime()).toBeGreaterThanOrEqual(beforeResume);
+    expect(stored.nextCheckAt.getTime()).toBeLessThanOrEqual(Date.now());
+    expect(stored.targetVersion).toBe(1);
+  });
+
+  it('recalculates the due time for an interval change and resets it for a new URL', async () => {
+    const monitor = await Monitor.create({ name: 'API', url: 'https://example.com' });
+    const monitorPath = path + '/' + monitor.id;
+    const beforeInterval = Date.now();
+
+    await request(app).patch(monitorPath).send({ intervalSeconds: 300 }).expect(200);
+    const rescheduled = await Monitor.findById(monitor.id);
+    expect(rescheduled.nextCheckAt.getTime()).toBeGreaterThanOrEqual(beforeInterval + 300_000);
+    expect(rescheduled.nextCheckAt.getTime()).toBeLessThanOrEqual(Date.now() + 300_000);
+    expect(rescheduled.targetVersion).toBe(1);
+
+    const beforeUrl = Date.now();
+    await request(app).patch(monitorPath).send({ url: 'https://example.com/new' }).expect(200);
+    const changed = await Monitor.findById(monitor.id);
+    expect(changed.targetVersion).toBe(2);
+    expect(changed.nextCheckAt.getTime()).toBeGreaterThanOrEqual(beforeUrl);
+    expect(changed.nextCheckAt.getTime()).toBeLessThanOrEqual(Date.now());
+  });
+
+  it('advances the target version for a paused monitor and keeps it unscheduled', async () => {
+    const monitor = await Monitor.create({
+      name: 'API',
+      url: 'https://example.com',
+      enabled: false,
+    });
+    await request(app)
+      .patch(path + '/' + monitor.id)
+      .send({ url: 'https://example.com/new' })
+      .expect(200);
+
+    expect(await Monitor.findById(monitor.id).lean()).toMatchObject({
+      enabled: false,
+      targetVersion: 2,
+      nextCheckAt: null,
+    });
+  });
+
+  it('rejects a duplicate URL edit without changing any monitor fields', async () => {
+    const monitor = await Monitor.create({ name: 'Original', url: 'https://example.com/original' });
+    await Monitor.create({ name: 'Other', url: 'https://example.com/other' });
+
+    await request(app)
+      .patch(path + '/' + monitor.id)
+      .send({ name: 'New name', url: 'https://EXAMPLE.com:443/other' })
+      .expect(409, {
+        error: { code: 'DUPLICATE_URL', message: 'A monitor already exists for this URL.' },
+      });
+    expect(await Monitor.findById(monitor.id).lean()).toMatchObject({
+      name: 'Original',
+      url: 'https://example.com/original',
+      targetVersion: 1,
+      nextCheckAt: monitor.nextCheckAt,
+    });
+  });
+
+  it('rejects one of two URL edits based on the same revision', async () => {
+    const monitor = await Monitor.create({ name: 'API', url: 'https://example.com' });
+    const monitorPath = path + '/' + monitor.id;
+    const ready = Promise.withResolvers();
+    const save = Monitor.prototype.save;
+    let arrivals = 0;
+    const saveSpy = vi.spyOn(Monitor.prototype, 'save').mockImplementation(async function () {
+      // Hold both requests after they read the same revision but before either saves.
+      arrivals += 1;
+      if (arrivals === 2) ready.resolve();
+      await ready.promise;
+      return save.call(this);
+    });
+
+    try {
+      const results = await Promise.all([
+        request(app).patch(monitorPath).send({ url: 'https://example.com/one' }).timeout(2000),
+        request(app).patch(monitorPath).send({ url: 'https://example.com/two' }).timeout(2000),
+      ]);
+      expect(results.map(({ status }) => status).sort()).toEqual([200, 409]);
+      expect(results.find(({ status }) => status === 409).body.error.code).toBe('MONITOR_CONFLICT');
+      expect(await Monitor.findById(monitor.id).lean()).toMatchObject({
+        url: results.find(({ status }) => status === 200).body.data.url,
+        targetVersion: 2,
+      });
+    } finally {
+      ready.resolve();
+      saveSpy.mockRestore();
+    }
+  });
+
+  it('returns an empty 204 on delete and 404 for later operations on that ID', async () => {
+    const monitor = await Monitor.create({ name: 'API', url: 'https://example.com' });
+    const monitorPath = path + '/' + monitor.id;
+    const deleted = await request(app).delete(monitorPath).expect(204);
+    expect(deleted.text).toBe('');
+    await request(app).get(monitorPath).expect(404);
+    await request(app).patch(monitorPath).send({ name: 'New name' }).expect(404);
+    await request(app).delete(monitorPath).expect(404);
+    expect(await Monitor.findById(monitor.id)).toBeNull();
+  });
+
+  it('does not recreate a monitor deleted between an edit read and save', async () => {
+    const monitor = await Monitor.create({ name: 'API', url: 'https://example.com' });
+    const monitorPath = path + '/' + monitor.id;
+    const save = Monitor.prototype.save;
+    const saveSpy = vi.spyOn(Monitor.prototype, 'save').mockImplementationOnce(async function () {
+      await request(app).delete(monitorPath).expect(204);
+      return save.call(this);
+    });
+
+    try {
+      const stale = await request(app).patch(monitorPath).send({ name: 'New name' }).expect(409);
+      expect(stale.body.error.code).toBe('MONITOR_CONFLICT');
+      await request(app).get(monitorPath).expect(404);
+    } finally {
+      saveSpy.mockRestore();
+    }
   });
 });
