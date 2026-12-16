@@ -3,9 +3,10 @@
 Pulse is an API monitoring project for developers who need to see which endpoints
 are available, how quickly they respond and how their health changes over time.
 
-The current milestone provides a React preview and an Express API for managing
-monitors, running manual and scheduled HTTP checks, reading history and
-reporting uptime and latency statistics.
+Pulse has a live React dashboard for monitor status, 24-hour uptime and
+latency. The Express API supports monitor management, manual and scheduled
+HTTP checks, and check history. Monitor editing and history views are
+currently available through the API.
 
 ## Run locally
 
@@ -22,8 +23,13 @@ cp -n backend/.env.example backend/.env
 ```
 
 Run `npm run dev:backend` after checking the settings. In a second terminal, run
-`npm run dev:frontend` and open the URL printed by Vite. The preview runs
-independently of the API. Stop each process with Ctrl+C.
+`npm run dev:frontend` and open the URL printed by Vite. The dashboard uses
+the API through Vite's same-origin proxy. Stop each process with Ctrl+C.
+
+The proxy defaults to `http://127.0.0.1:5000`. Set `PULSE_API_TARGET` in the
+frontend command's environment if the backend runs on a different address.
+For example, use `PULSE_API_TARGET=http://127.0.0.1:5001 npm run dev:frontend`
+if the backend port is 5001.
 
 ### Backend settings
 
@@ -129,20 +135,25 @@ Run one backend process per database. The check guard is process-local.
 
 ## Development
 
-| Command                | Purpose                                  |
-| ---------------------- | ---------------------------------------- |
-| `npm test`             | Run all available workspace test suites  |
-| `npm run test:backend` | Run backend unit and integration tests   |
-| `npm run lint`         | Check JavaScript and JSX with ESLint     |
-| `npm run format:check` | Check formatting with Prettier           |
-| `npm run format`       | Apply Prettier formatting                |
-| `npm run build`        | Build the frontend into `frontend/dist/` |
+| Command                 | Purpose                                  |
+| ----------------------- | ---------------------------------------- |
+| `npm test`              | Run all available workspace test suites  |
+| `npm run test:backend`  | Run backend unit and integration tests   |
+| `npm run test:frontend` | Run the dashboard tests in jsdom         |
+| `npm run lint`          | Check JavaScript and JSX with ESLint     |
+| `npm run format:check`  | Check formatting with Prettier           |
+| `npm run format`        | Apply Prettier formatting                |
+| `npm run build`         | Build the frontend into `frontend/dist/` |
 
 The root npm workspace manages a single lockfile for `frontend/` (React and Vite)
 and `backend/` (Express and Mongoose). Vitest runs the tests. Supertest sends
 requests to Express using temporary ports. The default suite simulates database
 readiness and runs without MongoDB or a development server. Probe tests use
 controlled DNS answers and loopback HTTP fixtures.
+
+The frontend tests use React Testing Library to check updates visible to
+users, including initial loading, empty results and recovery after an API
+error. They use controlled API responses.
 
 To include the MongoDB persistence and API integration tests, set
 `PULSE_TEST_MONGODB_URI` to a disposable MongoDB instance. Each suite creates and

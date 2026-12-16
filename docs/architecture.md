@@ -1,8 +1,7 @@
 # Pulse architecture
 
-The React preview and Express API currently run independently. The backend
-performs scheduled and manual checks and calculates statistics. The diagram
-includes the planned dashboard.
+The React dashboard loads monitor summaries from the Express API. The backend
+performs scheduled and manual checks and calculates statistics.
 
 ```mermaid
 flowchart LR
@@ -141,3 +140,12 @@ flowchart LR
   addresses the listener and accepts browser writes only from the same origin.
   The Vite proxy must preserve Host when forwarding those requests.
   [OWASP guidance on verifying request origins](https://cheatsheetseries.owasp.org/cheatsheets/Cross-Site_Request_Forgery_Prevention_Cheat_Sheet.html)
+
+## Dashboard
+
+- The browser requests the monitor summary list on the same origin. During
+  development Vite forwards `/api` to Express while preserving the browser's
+  Host header. [Vite development proxy](https://vite.dev/config/server-options#server-proxy)
+- The dashboard refreshes every 15 seconds. One request can be active at a
+  time, and cleanup aborts it. Refresh failures leave the last successful
+  snapshot visible with an error message and its refresh time.

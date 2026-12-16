@@ -119,3 +119,15 @@ While the database process was paused, readiness returned 503 in 1.01 seconds
 and the monitor list returned 503 in 5.01 seconds. Readiness recovered after
 the process resumed. A loopback HTTPS check verified certificate hostname
 matching, and npm audit reported zero known vulnerabilities.
+
+## M5 · Live monitor dashboard
+
+Replaced the preview with a responsive monitor table and status summary.
+The dashboard reads the same-origin API, refreshes every 15 seconds and
+keeps the last loaded results if a refresh fails.
+
+Six frontend tests passed, along with all 150 backend tests against isolated
+MongoDB. A temporary Firefox run verified the empty dashboard and a
+four-monitor fixture at 1360 and 390 pixels. It also verified that rows
+remain visible during an API outage and update after recovery. The monitor
+table scrolls inside its panel on mobile.

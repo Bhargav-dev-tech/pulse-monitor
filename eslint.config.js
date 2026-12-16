@@ -9,7 +9,7 @@ export default [
     languageOptions: { globals: globals.nodeBuiltin },
   },
   {
-    files: ['frontend/src/**/*.{js,jsx}'],
+    files: ['frontend/{src,tests}/**/*.{js,jsx}'],
     languageOptions: {
       globals: globals.browser,
       parserOptions: { ecmaFeatures: { jsx: true } },
