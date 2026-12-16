@@ -1,3 +1,5 @@
+import { useRef, useState } from 'react';
+import { MonitorDialog } from './components/MonitorDialog.jsx';
 import { MonitorTable, STATUS_LABELS } from './components/MonitorTable.jsx';
 import { useMonitors } from './hooks/useMonitors.js';
 
@@ -27,10 +29,32 @@ function HealthSummary({ monitors }) {
 }
 
 export default function App() {
-  const { monitors, error, refreshing, refreshedAt, refresh } = useMonitors();
+  const { monitors, error, refreshing, refreshedAt, refresh, syncAfterWrite } = useMonitors();
+  const [selection, setSelection] = useState(null);
+  const [notice, setNotice] = useState(null);
+  const addButton = useRef(null);
   let connection = 'Connecting';
   if (error) connection = 'API unavailable';
   else if (refreshedAt) connection = 'Live updates';
+
+  function openEditor(monitor) {
+    setNotice(null);
+    setSelection({ monitor });
+  }
+
+  function monitorSaved(saved, message) {
+    syncAfterWrite((list) =>
+      list.some((monitor) => monitor.id === saved.id)
+        ? list.map((monitor) => (monitor.id === saved.id ? saved : monitor))
+        : [saved, ...list],
+    );
+    if (message) setNotice(message);
+  }
+
+  function monitorDeleted(deleted) {
+    syncAfterWrite((list) => list.filter((monitor) => monitor.id !== deleted.id));
+    setNotice('Monitor deleted.');
+  }
 
   return (
     <>
@@ -61,13 +85,28 @@ export default function App() {
             <h1>Monitors</h1>
             <p>Refreshes every 15 seconds</p>
           </div>
-          <button type="button" onClick={refresh} disabled={refreshing}>
-            {refreshing ? 'Refreshing…' : 'Refresh'}
-          </button>
+          <div className="heading-actions">
+            <button type="button" onClick={() => refresh()} disabled={refreshing}>
+              {refreshing ? 'Refreshing…' : 'Refresh'}
+            </button>
+            <button
+              ref={addButton}
+              type="button"
+              className="primary-button"
+              onClick={() => openEditor(null)}
+            >
+              Add monitor
+            </button>
+          </div>
         </div>
 
         <HealthSummary monitors={monitors} />
 
+        {notice && (
+          <p className="dashboard-notice action-feedback" role="status">
+            {notice}
+          </p>
+        )}
         {error && (
           <div className="error-message" role="alert">
             <strong>
@@ -94,15 +133,13 @@ export default function App() {
           </div>
           {monitors?.length > 0 ? (
             <>
-              <MonitorTable monitors={monitors} />
+              <MonitorTable monitors={monitors} onManage={openEditor} />
               <p className="table-note">24-hour metrics use scheduled checks.</p>
             </>
           ) : monitors ? (
             <div className="table-state">
               <h3>No monitors yet</h3>
-              <p>
-                Create a monitor with <code>POST /api/v1/monitors</code> to see it here.
-              </p>
+              <p>Add an HTTP or HTTPS endpoint to start monitoring.</p>
             </div>
           ) : refreshing ? (
             <p className="table-state" role="status">
@@ -113,6 +150,16 @@ export default function App() {
           )}
         </section>
       </main>
+      {selection && (
+        <MonitorDialog
+          monitor={selection.monitor}
+          onClose={() => setSelection(null)}
+          onSaved={monitorSaved}
+          onDeleted={monitorDeleted}
+          onRefresh={syncAfterWrite}
+          fallbackFocus={addButton}
+        />
+      )}
     </>
   );
 }

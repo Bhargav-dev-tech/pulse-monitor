@@ -149,3 +149,7 @@ flowchart LR
 - The dashboard refreshes every 15 seconds. One request can be active at a
   time, and cleanup aborts it. Refresh failures leave the last successful
   snapshot visible with an error message and its refresh time.
+- The native monitor dialog submits only changed fields when editing. After a
+  successful write, the dashboard applies the API's response and replaces any
+  older list request. Manual checks refresh summaries even when the observation
+  reports a down endpoint.

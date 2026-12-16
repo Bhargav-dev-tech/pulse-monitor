@@ -131,3 +131,14 @@ MongoDB. A temporary Firefox run verified the empty dashboard and a
 four-monitor fixture at 1360 and 390 pixels. It also verified that rows
 remain visible during an API outage and update after recovery. The monitor
 table scrolls inside its panel on mobile.
+
+## M5 · Monitor management controls
+
+Added an accessible monitor editor for creating, editing, pausing, resuming,
+running a manual check and deleting monitors. Writes use the existing
+same-origin API. Successful writes replace stale table requests. The form
+keeps its draft and displays validation errors if a write is rejected.
+
+All 11 frontend tests and 150 backend tests passed with isolated MongoDB.
+Firefox verified keyboard dismissal, focus restoration, field errors, all
+monitor actions and history removal after confirmed deletion.

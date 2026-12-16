@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { fetchMonitors } from '../api/monitors.js';
+import { fetchMonitors, requestErrorMessage } from '../api/monitors.js';
 
 const REFRESH_INTERVAL_MS = 15_000;
 const REQUEST_TIMEOUT_MS = 10_000;
@@ -13,8 +13,11 @@ export function useMonitors() {
   });
   const active = useRef(null);
 
-  const refresh = useCallback(async () => {
-    if (active.current) return;
+  const refresh = useCallback(async ({ replaceActive = false } = {}) => {
+    if (active.current) {
+      if (!replaceActive) return;
+      active.current.abort();
+    }
     const controller = new AbortController();
     active.current = controller;
     setState((previous) => ({ ...previous, refreshing: true }));
@@ -27,18 +30,25 @@ export function useMonitors() {
       }
     } catch (error) {
       if (!controller.signal.aborted) {
-        const message =
-          error.name === 'TimeoutError'
-            ? 'The Pulse API took too long to respond.'
-            : error instanceof TypeError
-              ? 'Could not reach the Pulse API.'
-              : error.message;
-        setState((previous) => ({ ...previous, error: message, refreshing: false }));
+        setState((previous) => ({
+          ...previous,
+          error: requestErrorMessage(error),
+          refreshing: false,
+        }));
       }
     } finally {
       if (active.current === controller) active.current = null;
     }
   }, []);
+
+  function syncAfterWrite(updateList) {
+    if (updateList) {
+      setState((previous) =>
+        previous.monitors ? { ...previous, monitors: updateList(previous.monitors) } : previous,
+      );
+    }
+    void refresh({ replaceActive: true });
+  }
 
   useEffect(() => {
     void refresh();
@@ -50,5 +60,5 @@ export function useMonitors() {
     };
   }, [refresh]);
 
-  return { ...state, refresh };
+  return { ...state, refresh, syncAfterWrite };
 }

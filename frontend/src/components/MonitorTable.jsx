@@ -17,7 +17,7 @@ const checkTime = new Intl.DateTimeFormat(undefined, {
   minute: '2-digit',
 });
 
-export function MonitorTable({ monitors }) {
+export function MonitorTable({ monitors, onManage }) {
   return (
     <div className="table-scroll" role="region" aria-label="Monitor table" tabIndex={0}>
       <table>
@@ -38,7 +38,14 @@ export function MonitorTable({ monitors }) {
           {monitors.map((monitor) => (
             <tr key={monitor.id}>
               <th scope="row">
-                <span className="monitor-name">{monitor.name}</span>{' '}
+                <button
+                  type="button"
+                  className="monitor-name text-button"
+                  aria-label={`Manage ${monitor.name}`}
+                  onClick={() => onManage(monitor)}
+                >
+                  {monitor.name}
+                </button>{' '}
                 <span className="monitor-url" title={monitor.url}>
                   {monitor.url}
                 </span>
