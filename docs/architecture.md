@@ -56,6 +56,26 @@ flowchart LR
 - Deletion removes the monitor document. Once check history is introduced,
   deletion will also need to coordinate with in-flight probes and stored results.
 
+## HTTP probe
+
+- Revalidate each URL and resolve both address families. Reject the destination
+  if any returned address falls outside the public address policy. The policy
+  uses `ipaddr.js` with additional special-purpose exclusions based on the
+  [IANA IPv4 registry](https://www.iana.org/assignments/iana-ipv4-special-registry)
+  and [IANA IPv6 registry](https://www.iana.org/assignments/iana-ipv6-special-registry).
+- Dial one validated address directly, preferring the first IPv4 answer when
+  present. Preserve the URL host for the HTTP Host header and certificate
+  verification. HTTPS uses the DNS hostname for TLS SNI. Redirects, automatic
+  address fallback and connection reuse are disabled.
+  [OWASP SSRF prevention guidance](https://cheatsheetseries.owasp.org/cheatsheets/Server_Side_Request_Forgery_Prevention_Cheat_Sheet.html)
+- Use a single five-second deadline across DNS, connection setup and response
+  headers. Limit response headers to 16 KiB and close the socket after reading
+  the status. Latency measures that elapsed time. HTTP 2xx counts as up.
+- Cancelled probes propagate cancellation so callers can discard that work.
+  Other failures return classifications without raw DNS, socket or TLS details.
+  The probe currently returns one observation in memory. Persistence and
+  scheduling will call it in later increments.
+
 ## Monitoring design decisions
 
 - Express initialization stays separate from startup so API tests can run

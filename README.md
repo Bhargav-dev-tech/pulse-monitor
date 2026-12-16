@@ -3,8 +3,9 @@
 Pulse is an API monitoring project for developers who need to see which endpoints
 are available, how quickly they respond and how their health changes over time.
 
-The current milestone provides a React preview and an Express API for managing
-monitor configurations in MongoDB. Scheduled checks are planned.
+The current milestone provides a React preview, an Express API for managing
+monitor configurations in MongoDB and a tested HTTP probe. Manual and scheduled
+checks will use the probe once it is wired into the application.
 
 ## Run locally
 
@@ -99,7 +100,8 @@ monitor before retrying a conflicting edit.
 The root npm workspace manages a single lockfile for `frontend/` (React and Vite)
 and `backend/` (Express and Mongoose). Vitest runs the tests. Supertest sends
 requests to Express using temporary ports. The default suite simulates database
-readiness and runs without MongoDB or a development server.
+readiness and runs without MongoDB or a development server. Probe tests use
+controlled DNS answers and loopback HTTP fixtures.
 
 To include the monitor persistence and HTTP integration tests, set
 `PULSE_TEST_MONGODB_URI` to a disposable MongoDB instance. Each suite creates and

@@ -9,6 +9,7 @@
   },
   "dependencies": {
     "express": "^5.1.0",
+    "ipaddr.js": "^2.5.0",
     "mongoose": "^9.13.6"
   },
   "devDependencies": {

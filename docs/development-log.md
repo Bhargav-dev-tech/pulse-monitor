@@ -58,3 +58,15 @@ monitor.
 
 The default suite passed 61 tests. All 76 passed with isolated MongoDB, including
 the scheduling, duplicate URL and concurrent mutation cases.
+
+## M3 · HTTP probe and destination validation
+
+Added a bounded HTTP and HTTPS probe with DNS validation, a direct connection
+to a validated IP and hostname verification. The probe measures time to
+response headers and classifies HTTP, DNS, connection, TLS, timeout and blocked
+destination outcomes.
+
+The default suite passed 92 tests. All 107 passed with isolated MongoDB.
+A separate loopback HTTPS smoke test confirmed that the original host reached
+the server in both the HTTP header and TLS SNI. Node rejected a certificate for
+a mismatched hostname. The probe has yet to be wired into the application.
